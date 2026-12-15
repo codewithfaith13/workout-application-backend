@@ -2,6 +2,7 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import validates
 from sqlalchemy import CheckConstraint
 from datetime import date
+from marshmallow import Schema, fields, validate, validates as validates_field, validates_schema, ValidationError
 from sqlalchemy.ext.associationproxy import association_proxy
 db = SQLAlchemy()
 
@@ -114,3 +115,61 @@ class WorkoutExercise(db.Model):
 
     def __repr__(self):
         return f'<WorkoutExercise {self.id}: workout {self.workout_id}, exercise {self.exercise_id}>'
+
+
+# ---------- Marshmallow schemas ----------
+
+class ExerciseSchema(Schema):
+    id = fields.Int(dump_only=True)
+    name = fields.Str(required=True, validate=validate.Length(min=1, max=100))
+    category = fields.Str(required=True, validate=validate.Length(min=1, max=50))
+    equipment_needed = fields.Bool(load_default=False)
+    # only shows up when we dump a single exercise
+    workout_exercises = fields.Nested(
+        'WorkoutExerciseSchema', many=True, dump_only=True,
+        only=('id', 'reps', 'sets', 'duration_seconds', 'workout'))
+
+    @validates_field('name')
+    def validate_name(self, value):
+        if not value.strip():
+            raise ValidationError('Name cannot be blank.')
+
+    @validates_field('category')
+    def validate_category(self, value):
+        if not value.strip():
+            raise ValidationError('Category cannot be blank.')
+
+
+class WorkoutSchema(Schema):
+    id = fields.Int(dump_only=True)
+    date = fields.Date(required=True)
+    duration_minutes = fields.Int(required=True, strict=True, validate=validate.Range(min=1))
+    notes = fields.Str(allow_none=True)
+    # only shows up when we dump a single workout
+    workout_exercises = fields.Nested(
+        'WorkoutExerciseSchema', many=True, dump_only=True,
+        only=('id', 'reps', 'sets', 'duration_seconds', 'exercise'))
+
+
+class WorkoutExerciseSchema(Schema):
+    id = fields.Int(dump_only=True)
+    workout_id = fields.Int(dump_only=True)
+    exercise_id = fields.Int(dump_only=True)
+    reps = fields.Int(strict=True, allow_none=True, validate=validate.Range(min=0))
+    sets = fields.Int(strict=True, allow_none=True, validate=validate.Range(min=0))
+    duration_seconds = fields.Int(strict=True, allow_none=True, validate=validate.Range(min=0))
+    workout = fields.Nested(WorkoutSchema, dump_only=True, exclude=('workout_exercises',))
+    exercise = fields.Nested(ExerciseSchema, dump_only=True, exclude=('workout_exercises',))
+
+    @validates_schema
+    def check_something_was_given(self, data, **kwargs):
+        # a workout exercise needs at least reps, sets or a duration
+        if data.get('reps') is None and data.get('sets') is None and data.get('duration_seconds') is None:
+            raise ValidationError('Give at least one of reps, sets or duration_seconds.')
+
+
+exercise_schema = ExerciseSchema()
+exercises_schema = ExerciseSchema(many=True, exclude=('workout_exercises',))
+workout_schema = WorkoutSchema()
+workouts_schema = WorkoutSchema(many=True, exclude=('workout_exercises',))
+workout_exercise_schema = WorkoutExerciseSchema()
