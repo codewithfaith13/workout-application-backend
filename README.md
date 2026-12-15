@@ -1,18 +1,36 @@
 # Workout Application Backend
 
-A Flask API for a workout tracking app used by personal trainers. It tracks workouts and the exercises in them, including reps, sets or duration for each exercise. Exercises are reusable, so the same exercise can be added to many workouts.
+A RESTful API for a workout tracking app used by personal trainers. It manages workouts and reusable exercises, and records the reps, sets or duration of each exercise within a workout.
 
-Built with Flask, Flask-SQLAlchemy, Flask-Migrate and Marshmallow.
+## Features
 
-## Models
+- Create, view and delete workouts and exercises
+- Reuse the same exercise across many workouts
+- Store reps, sets and duration for each exercise in a workout
+- Validation at three levels: database constraints, model validations and Marshmallow schemas
+- Database migrations, seed data and an automated test suite
 
-- **Exercise**: name, category, equipment_needed
-- **Workout**: date, duration_minutes, notes
-- **WorkoutExercise** (join table): workout_id, exercise_id, reps, sets, duration_seconds
+## Tech Stack
 
-A workout has many exercises through WorkoutExercise, and an exercise has many workouts through WorkoutExercise.
+Python, Flask, Flask-SQLAlchemy, Flask-Migrate, Marshmallow, SQLite, Pipenv, Pytest
 
-## Installation
+## Project Structure
+
+```
+.
+├── Pipfile
+├── README.md
+└── server
+    ├── app.py        # Flask app and routes
+    ├── models.py     # Models and Marshmallow schemas
+    ├── seed.py       # Example data
+    ├── migrations/
+    └── tests/
+```
+
+## Getting Started
+
+**Prerequisites:** Python 3 and Pipenv.
 
 ```bash
 git clone https://github.com/codewithfaith13/workout-application-backend.git
@@ -24,39 +42,39 @@ flask db upgrade head
 python seed.py
 ```
 
-`flask db upgrade head` builds the database from the included migration. Running `python seed.py` again resets the data (no duplicates).
-
-## Run
+Run the app:
 
 ```bash
-cd server
 flask run
 ```
 
-The API runs at http://127.0.0.1:5000. (Or run `python app.py` to use port 5555.)
+The API is available at `http://127.0.0.1:5000`.
 
-## Tests
+Run the tests:
 
 ```bash
-cd server
 pytest
 ```
 
-## Endpoints
+## API Endpoints
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/workouts` | List all workouts |
-| GET | `/workouts/<id>` | Show one workout with its exercises, including reps, sets and duration |
-| POST | `/workouts` | Create a workout. Body: `date` (YYYY-MM-DD), `duration_minutes`, `notes` (optional) |
-| DELETE | `/workouts/<id>` | Delete a workout and its workout_exercises |
+| GET | `/workouts/<id>` | Get a workout with its exercises, reps, sets and duration |
+| POST | `/workouts` | Create a workout |
+| DELETE | `/workouts/<id>` | Delete a workout and its workout exercises |
 | GET | `/exercises` | List all exercises |
-| GET | `/exercises/<id>` | Show one exercise with the workouts it is in |
-| POST | `/exercises` | Create an exercise. Body: `name`, `category`, `equipment_needed` (optional) |
-| DELETE | `/exercises/<id>` | Delete an exercise and its workout_exercises |
-| POST | `/workouts/<workout_id>/exercises/<exercise_id>/workout_exercises` | Add an exercise to a workout. Body: at least one of `reps`, `sets`, `duration_seconds` |
+| GET | `/exercises/<id>` | Get an exercise with the workouts it appears in |
+| POST | `/exercises` | Create an exercise |
+| DELETE | `/exercises/<id>` | Delete an exercise and its workout exercises |
+| POST | `/workouts/<workout_id>/exercises/<exercise_id>/workout_exercises` | Add an exercise to a workout |
 
-Errors come back as JSON: `404` when something is not found, `400` when the data is not valid.
+### Request bodies
+
+- **Workout:** `date` (YYYY-MM-DD), `duration_minutes`, `notes` (optional)
+- **Exercise:** `name`, `category`, `equipment_needed` (optional)
+- **Workout exercise:** at least one of `reps`, `sets`, `duration_seconds`
 
 ### Example
 
@@ -66,8 +84,18 @@ curl -X POST http://127.0.0.1:5000/workouts \
   -d '{"date": "2026-12-10", "duration_minutes": 40, "notes": "Arms"}'
 ```
 
-## Validations
+```json
+{
+  "date": "2026-12-10",
+  "duration_minutes": 40,
+  "id": 4,
+  "notes": "Arms",
+  "workout_exercises": []
+}
+```
 
-- **Table constraints**: unique exercise name, names and categories cannot be empty, `duration_minutes > 0`, reps/sets/duration cannot be negative
-- **Model validations**: blank names/categories, non-positive workout duration, invalid dates and negative numbers are rejected
-- **Schema validations**: required fields, valid date format, minimum values, and a workout exercise must have reps, sets or a duration
+Errors return JSON: `404` when a record is not found and `400` when the data is invalid.
+
+## Author
+
+Faith ([@codewithfaith13](https://github.com/codewithfaith13))
